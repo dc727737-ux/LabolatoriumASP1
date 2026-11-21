@@ -1,7 +1,11 @@
 using LabA1.Middlewares;
 using LabA1.Filters;
+using LabA1.Models.Ef;
+using LabA1.Models;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+var conextion = builder.Configuration["Database:ConnectionString"];
 
 
 builder.Services.AddControllersWithViews(options => 
@@ -15,7 +19,14 @@ builder.Services.AddSingleton<RequestStats>();
 
 builder.Services.AddScoped<LogActionFilter>();
 
+builder.Services.AddDbContext<AppDbContext>(
+   o => o.UseSqlite(conextion)
+    );
+
+builder.Services.AddScoped<IBookService, EfBookService>();
+
 var app = builder.Build();
+
 
 
 app.UseMiddleware<RequestTimingMiddleware>();

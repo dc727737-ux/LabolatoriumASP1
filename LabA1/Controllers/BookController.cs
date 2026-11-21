@@ -6,8 +6,12 @@ using LabA1.Models;
 namespace LabA1.Controllers;
 
 [ServiceFilter(typeof(LogActionFilter))]
-public class BookController : Controller
+public class BookController(IBookService service) : Controller
 {
+    
+    
+    
+    
     public IActionResult Hello() => Content("Witaj w BookStore!", "text/plain; charset=utf-8");
 
 
@@ -17,8 +21,8 @@ public class BookController : Controller
     [HttpGet("Book/Details/{id:int}")]
     public IActionResult Details(int id)
     {
-        ViewBag.Id = id;
-        return View();
+        var book  = service.FindById(id);
+        return book is null ? NotFound() : View(book);
     }
 
 
@@ -63,13 +67,27 @@ public class BookController : Controller
 
     public IActionResult Index()
     {
-        return View(BookStoreMemory.Books);
+        return View(service.FindAll());
     }
 
     [HttpGet]
     public IActionResult Create()
     {
         return View(new BookFormViewModel());
+    }
+    [HttpGet]
+    public IActionResult Delete(int id)
+    {
+        var book = service.FindById(id);
+        return View(book);
+
+    }
+
+    [HttpPost]
+    public IActionResult ConfirmDelete(BookDeleteViewModel vm)
+    {
+        service.Delete(vm.Id);
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
@@ -80,9 +98,8 @@ public class BookController : Controller
             return View(model);
         }
 
-        BookStoreMemory.Books.Add(new Book()
+        service.Add(new Book()
         {
-            Id = BookStoreMemory.Books.Max(x => x.Id) + 1,
             Title = model.Title,
             Author = model.Author,
             Price = model.Price,
@@ -111,7 +128,8 @@ public class BookController : Controller
 
     public IActionResult ByIsbn(string isbn)
     {
-        var book = BookStoreMemory.Books.FirstOrDefault(b => b.Isbn.Replace("-","") == isbn || b.Isbn == isbn);
+        //tymczasowe rozwiązanie
+        var book = service.FindAll().FirstOrDefault(b => b.Isbn.Replace("-","") == isbn || b.Isbn == isbn);
         if (book == null) return NotFound();
         return RedirectToAction(nameof(Details), new { id = book.Id });
     }
