@@ -1,37 +1,86 @@
+using Microsoft.EntityFrameworkCore;
+
 namespace LabA1.Models.Ef;
 
 public class EfBookService(AppDbContext context) : IBookService
 {
-    public IEnumerable<Book> FindAll()
+    public async Task<PagedResult<Book>> GetPageAsync(int page, int pageSize, string? search = null, string sort = "title", string dir = "asc")
     {
-        return context.Books;
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        IQueryable<Book> q = context.Books.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            q = q.Where(b => b.Title.Contains(search) || b.Isbn.Contains(search));
+        }
+
+        var total = await q.CountAsync();
+
+        bool desc = dir?.ToLower() == "desc";
+        q = (sort?.ToLower(), desc) switch
+        {
+            ("price", false) => q.OrderBy(b => b.Price),
+            ("price", true)  => q.OrderByDescending(b => b.Price),
+            ("date", false)  => q.OrderBy(b => b.PublicationDate),
+            ("date", true)   => q.OrderByDescending(b => b.PublicationDate),
+            (_, true)        => q.OrderByDescending(b => b.Title),
+            _                => q.OrderBy(b => b.Title)
+        };
+
+        var items = await q.Skip((page - 1) * pageSize)
+                           .Take(pageSize)
+                           .ToListAsync();
+
+        return new PagedResult<Book>(items, page, pageSize, total);
     }
 
-    public Book? FindById(int id)
+    public async Task<Book?> GetByIdAsync(int id)
     {
-        return context.Books.FirstOrDefault(b => b.Id == id);
+        return await context.Books.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id);
     }
 
-    public void Add(Book book)
+    public async Task<Book> AddAsync(Book book)
     {
         context.Books.Add(book);
-        context.SaveChanges();
+        await context.SaveChangesAsync();
+        return book;
     }
 
-    public void Edit(Book book)
+    public async Task<bool> UpdateAsync(Book book)
     {
-        context.Books.Update(book);
-        context.SaveChanges();
+        var existing = await context.Books.FindAsync(book.Id);
+        if (existing is null) return false;
+
+        existing.Title = book.Title;
+        existing.Author = book.Author;
+        existing.Isbn = book.Isbn;
+        existing.PublicationDate = book.PublicationDate;
+        existing.NumPages = book.NumPages;
+        existing.Price = book.Price;
+
+        await context.SaveChangesAsync();
+        return true;
     }
 
-    public void Delete(int id)
+    public async Task<bool> DeleteAsync(int id)
     {
-        var book = context.Books.FirstOrDefault(b => b.Id == id);
-        if (book == null)
-        {
-            return;
-        }
+        var book = await context.Books.FindAsync(id);
+        if (book is null) return false;
+
         context.Books.Remove(book);
-        context.SaveChanges();
+        await context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> IsbnExistsAsync(string isbn, int? excludeId = null)
+    {
+        return await context.Books.AnyAsync(b => b.Isbn == isbn && (!excludeId.HasValue || b.Id != excludeId.Value));
+    }
+
+    public async Task<List<Book>> GetAllAsync()
+    {
+        return await context.Books.AsNoTracking().ToListAsync();
     }
 }

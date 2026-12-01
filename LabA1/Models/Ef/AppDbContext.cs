@@ -13,6 +13,12 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Book>(e =>
+        {
+            e.Property(x => x.Price).HasPrecision(10, 2);
+            e.HasIndex(x => x.Isbn).IsUnique();
+        });
+
         modelBuilder.Entity<Book>().HasData(
             new Book
             {

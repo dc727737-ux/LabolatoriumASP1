@@ -1,9 +1,27 @@
-@model IEnumerable<Book>
-
+@model PagedResult<Book>
 
 <h2>Lista Książek</h2>
 
-<a class="btn btn-primary mb-3" asp-action="Create" asp-controller="Book"> Dodaj Książkę </a>
+<div class="row mb-3">
+    <div class="col-md-4">
+        <a class="btn btn-primary" asp-action="Create" asp-controller="Book">Dodaj Książkę</a>
+    </div>
+    <div class="col-md-8">
+        <form method="get" asp-action="Index" class="d-flex gap-2">
+            <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Szukaj (tytuł lub ISBN)..." />
+            <select name="sort" class="form-select w-auto">
+                <option value="title" selected="@(ViewBag.Sort == "title")">Tytuł</option>
+                <option value="price" selected="@(ViewBag.Sort == "price")">Cena</option>
+                <option value="date" selected="@(ViewBag.Sort == "date")">Data</option>
+            </select>
+            <select name="dir" class="form-select w-auto">
+                <option value="asc" selected="@(ViewBag.Dir == "asc")">Rosnąco</option>
+                <option value="desc" selected="@(ViewBag.Dir == "desc")">Malejąco</option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Szukaj</button>
+        </form>
+    </div>
+</div>
 
 <table class="table">
     <thead>
@@ -12,16 +30,34 @@
         <th>Autor</th>
         <th>Rok</th>
         <th>Cena</th>
+        <th>Akcje</th>
     </tr>
     </thead>
     <tbody>
-    @foreach (var book in Model)
+    @foreach (var book in Model.Items)
     {
         <partial model="@book" name="_BookRow" />
     }
     </tbody>
 </table>
 
+@if (Model.TotalPages > 1)
+{
+    <nav>
+        <ul class="pagination">
+            @for (var p = 1; p <= Model.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Page ? "active" : "")">
+                    <a class="page-link" asp-action="Index"
+                       asp-route-page="@p"
+                       asp-route-search="@ViewBag.Search"
+                       asp-route-sort="@ViewBag.Sort"
+                       asp-route-dir="@ViewBag.Dir">@p</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}
 
 @section Scripts {
     <script>
