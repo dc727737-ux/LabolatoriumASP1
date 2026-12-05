@@ -2,11 +2,11 @@ using LabA1.Middlewares;
 using LabA1.Filters;
 using LabA1.Models.Ef;
 using LabA1.Models;
+using LabA1.Areas.Gravity.Data;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 var conextion = builder.Configuration["Database:ConnectionString"];
-
 
 builder.Services.AddControllersWithViews(options => 
 {
@@ -22,6 +22,10 @@ builder.Services.AddScoped<LogActionFilter>();
 builder.Services.AddDbContext<AppDbContext>(
    o => o.UseSqlite(conextion)
     );
+
+builder.Services.AddDbContext<GravityDbContext>(
+    o => o.UseSqlite(builder.Configuration.GetConnectionString("Gravity"))
+);
 
 builder.Services.AddScoped<IBookService, EfBookService>();
 
