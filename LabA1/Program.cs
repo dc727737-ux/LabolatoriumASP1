@@ -2,11 +2,15 @@ using LabA1.Middlewares;
 using LabA1.Filters;
 using LabA1.Models.Ef;
 using LabA1.Models;
-using LabA1.Areas.Gravity.Data;
+using LabA1.Gravity.Data;
+using LabA1.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-var conextion = builder.Configuration["Database:ConnectionString"];
+var connection = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
+var gravityConnection = builder.Configuration.GetConnectionString("Gravity")
+    ?? throw new InvalidOperationException("Connection string 'Gravity' is not configured.");
 
 builder.Services.AddControllersWithViews(options => 
 {
@@ -20,14 +24,13 @@ builder.Services.AddSingleton<RequestStats>();
 builder.Services.AddScoped<LogActionFilter>();
 
 builder.Services.AddDbContext<AppDbContext>(
-   o => o.UseSqlite(conextion)
-    );
+    options => options.UseSqlite(connection));
 
-builder.Services.AddDbContext<GravityDbContext>(
-    o => o.UseSqlite(builder.Configuration.GetConnectionString("Gravity"))
-);
+builder.Services.AddDbContext<GravityContext>(
+    options => options.UseSqlite(gravityConnection));
 
 builder.Services.AddScoped<IBookService, EfBookService>();
+builder.Services.AddScoped<PublisherReportRepository>();
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
@@ -53,6 +56,12 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
+
+
+app.MapControllerRoute(
+    name: "gravity-area",
+    pattern: "Gravity/{controller=Books}/{action=Index}/{id?}",
+    defaults: new { area = "Gravity" });
 
 
 app.MapControllerRoute(
